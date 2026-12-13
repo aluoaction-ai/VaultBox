@@ -1,0 +1,12 @@
+{
+  "extends": "./tsconfig.node.json",
+  "compilerOptions": {
+    "module": "Node16",
+    "moduleResolution": "Node16",
+    "verbatimModuleSyntax": false,
+    "noEmit": false,
+    "rootDir": ".",
+    "outDir": ".dev-profile/smoke"
+  },
+  "include": ["tests/windows-smoke.ts"]
+}

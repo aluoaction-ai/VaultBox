@@ -1,0 +1,16 @@
+node_modules/
+out/
+release/
+coverage/
+build/installed-files.nsh
+.verify-*/
+.dev-profile/
+data/
+runtime/
+*.enc
+*.enc.*
+*.log
+.env*
+*.pem
+*.pfx
+*.lnk

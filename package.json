@@ -1,0 +1,93 @@
+{
+  "name": "vaultbox",
+  "version": "1.0.0",
+  "private": true,
+  "description": "VaultBox 本地加密密码箱",
+  "author": "VaultBox",
+  "license": "MIT",
+  "main": "out/main/index.js",
+  "engines": {
+    "node": "^22.12.0 || ^24.0.0 || >=26.0.0"
+  },
+  "scripts": {
+    "dev": "electron-vite dev",
+    "typecheck": "tsc -p tsconfig.node.json --noEmit && tsc -p tsconfig.web.json --noEmit",
+    "test": "vitest run",
+    "check:main": "tsc -p tsconfig.node.json --noEmit",
+    "build": "npm run notices && npm run typecheck && electron-vite build",
+    "pack": "npm run build && electron-builder --win --x64 --dir --publish never",
+    "dist": "npm run build && npm test && electron-builder --win --x64 --publish never",
+    "notices": "node build/notices.cjs"
+  },
+  "dependencies": {
+    "@azure/msal-node": "7.2.4",
+    "nodemailer": "10.6.6",
+    "otpauth": "9.6.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "4.3.5",
+    "@types/node": "26.6.12",
+    "@types/nodemailer": "8.0.2",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "electron": "45.7.0",
+    "electron-builder": "26.18.0",
+    "electron-vite": "6.0.0",
+    "lucide-react": "1.91.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "tailwindcss": "4.3.5",
+    "typescript": "7.0.2",
+    "vite": "8.4.2",
+    "vitest": "5.1.2"
+  },
+  "overrides": {
+    "tar": "8.1.8"
+  },
+  "build": {
+    "appId": "local.vaultbox.desktop",
+    "productName": "VaultBox",
+    "asar": true,
+    "npmRebuild": false,
+    "directories": {
+      "buildResources": "build",
+      "output": "release"
+    },
+    "files": [
+      "out/**/*",
+      "package.json",
+      "!**/*.map",
+      "!**/data/**/*",
+      "!**/*.enc"
+    ],
+    "afterPack": "build/after-pack.cjs",
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ],
+      "executableName": "VaultBox",
+      "requestedExecutionLevel": "asInvoker"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "include": "build/installer.nsh",
+      "deleteAppDataOnUninstall": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "runAfterFinish": false,
+      "artifactName": "VaultBox-Setup-${version}-${arch}.${ext}"
+    },
+    "portable": {
+      "artifactName": "VaultBox-Portable-${version}-${arch}.${ext}"
+    },
+    "electronDist": "node_modules/electron/dist",
+    "extraFiles": [
+      "LICENSE",
+      "THIRD_PARTY_NOTICES.txt"
+    ]
+  }
+}
