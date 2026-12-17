@@ -194,6 +194,7 @@ async function start() {
     trial,
     new Outlook(join(root, 'data'), safeStorage, (url) => shell.openExternal(url)),
   )
+  controller.resume()
   register()
   const w = (win = new BrowserWindow({
     width: 850,
@@ -235,7 +236,10 @@ async function start() {
     lock()
     w.close()
   })
-  w.on('close', lock)
+  w.on('close', () => {
+    epoch++
+    void controller?.lock(true)
+  })
   w.on('closed', () => {
     win = undefined
   })
@@ -259,7 +263,7 @@ else {
   app.on('before-quit', (e) => {
     if (!cleared && controller) {
       e.preventDefault()
-      void controller.lock().finally(() => {
+      void controller.lock(true).finally(() => {
         cleared = true
         app.quit()
       })

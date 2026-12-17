@@ -127,6 +127,19 @@ export class VaultSession {
     this.#id = id
     this.#dek = dek
   }
+  static resume(file: Buffer, device: Buffer, store: DeviceStore, ticket: Buffer) {
+    const issued = store.checkLogin(ticket, file)
+    const env = parse(file)
+    if (env.version !== 2 || !env.device) throw Error('LOCKED')
+    const key = store.unwrapAfterVerification(env.id, device, env.device)
+    try {
+      decrypt(env, key).fill(0)
+      return { session: new VaultSession(env.id, key), issued }
+    } catch (error) {
+      key.fill(0)
+      throw error
+    }
+  }
   static async unlock(file: Buffer, password: string): Promise<VaultSession> {
     const env = parse(file)
     const dek = await unwrap(env, 'password', password)

@@ -96,11 +96,20 @@ export default function Settings({ state, settings, close, reload, save }: Props
         {page === 'main' && (
           <>
             <h3>安全与隐私</h3>
+            {!!state.loginUntil && (
+              <div className="between card p-3">
+                <div>
+                  <strong>本机免登录至 {new Date(state.loginUntil).toLocaleString('zh-CN', {month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})}</strong>
+                  <div className="hint">关闭后重开仍有效。立即锁定可提前结束。</div>
+                </div>
+                <button className="secondary compact" onClick={() => void api.lock()}>立即锁定</button>
+              </div>
+            )}
             <section className="card">
               {item(
                 <Timer />,
                 '自动锁定',
-                '无操作达到指定时长后锁定',
+                state.loginUntil ? '免登录期间暂停，下次普通解锁后生效' : '无操作达到指定时长后锁定',
                 <Switch
                   value={!!settings.idle}
                   toggle={() => option({ idle: settings.idle ? 0 : minutes || 5 })}
@@ -173,7 +182,7 @@ export default function Settings({ state, settings, close, reload, save }: Props
                 state.demo ? null : <CopyButton value={state.path} label="目录" />,
               )}
             </section>
-            <p className="hint">VaultBox 1.0.0 · Windows Desktop</p>
+            <p className="hint">VaultBox 1.1.0 · Windows Desktop</p>
           </>
         )}
         {page === 'password' && (

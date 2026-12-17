@@ -46,6 +46,8 @@ async function run() {
     session.lock()
     assert.ok(result.deviceFile)
     assert.ok(!result.deviceFile.includes('example.invalid'))
+    const ticket = os.issueLogin(result.file, Date.now())
+    writeFileSync(join(root, 'login.enc'), ticket)
     writeFileSync(testFile, result.file)
     writeFileSync(deviceFile, result.deviceFile)
     mark('PREPARED')
@@ -53,6 +55,12 @@ async function run() {
   }
   const file = readFileSync(testFile)
   const device = readFileSync(deviceFile)
+  const ticket = readFileSync(join(root, 'login.enc'))
+  const resumed = VaultSession.resume(file, device, os, ticket)
+  assert.deepEqual(resumed.session.read(file), fixture)
+  resumed.session.lock()
+  ticket[0] = ticket[0]! ^ 1
+  assert.throws(() => VaultSession.resume(file, device, os, ticket))
   let code = ''
   const recovery = new EmailRecovery(os, async (profile, sent) => {
     assert.equal(profile.address, 'backup@example.invalid')

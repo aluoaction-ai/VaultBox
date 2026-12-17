@@ -29,6 +29,45 @@ export class Controller {
   private recovery: EmailRecovery
   private binding: EmailBinding
   private enrollment?: { previous: Buffer | null; restore: boolean }
+  private issued = 0
+  private pendingLogin = false
+  resume() {
+    if (this.session || this.data) return
+    try {
+      const ticket = this.store.readLogin()
+      if (!ticket) return
+      const file = this.store.load()
+      const { session, issued } = VaultSession.resume(file, this.store.deviceFor(file), this.device, ticket)
+      this.session = session
+      this.data = parseData(session.read(file))
+      this.file = file
+      this.issued = issued
+      this.active()
+    } catch {
+      void this.lock()
+    }
+  }
+  private revoke() {
+    this.issued = 0
+    this.pendingLogin = false
+    try {
+      this.store.forgetLogin()
+    } catch {
+      this.store.warning = '未能清除本机登录凭据，请检查数据目录写入权限'
+    }
+  }
+  private remember(issued: number) {
+    const { file } = this.current
+    try {
+      this.store.deviceFor(file)
+      const ticket = this.device.issueLogin(file, issued)
+      this.store.saveLogin(ticket, b => this.device.checkLogin(b, file))
+      this.issued = issued
+    } catch {
+      this.revoke()
+      this.store.warning = '本机免登录不可用，下次请使用主密码'
+    }
+  }
   private last = Date.now()
   private store: VaultStore
   constructor(
@@ -51,10 +90,17 @@ export class Controller {
     this.last = Date.now()
   }
   timedOut() {
+    if (this.issued) {
+      const age = Date.now() - this.issued
+      return age < 0 || age >= 86400000
+    }
     const idle = this.enrollment ? 10 : this.data?.settings.idle
     return !!idle && Date.now() - this.last >= idle * 60000
   }
-  lock() {
+  lock(closing = false) {
+    if (!closing || this.timedOut()) this.revoke()
+    this.issued = 0
+    this.pendingLogin = false
     this.epoch++
     const clearing = this.clip.clear()
     this.session?.lock()
@@ -105,6 +151,7 @@ export class Controller {
         const next = session.save(file, buf)
         this.store.commit(file, next, session)
         this.file = next
+        if (this.issued) this.remember(this.issued)
       } finally {
         buf.fill(0)
       }
@@ -167,6 +214,7 @@ export class Controller {
       }
       const enroll = !vaultInfo(file).emailEnabled
       if (!enroll && previous !== undefined) this.store.commit(previous, file, session, device, restore)
+      this.revoke()
       this.cancel()
       this.session?.lock()
       this.file = file
@@ -189,7 +237,10 @@ export class Controller {
       next.deviceFile,
       !!this.enrollment?.restore,
     )
+    const startLogin = this.pendingLogin
+    this.revoke()
     this.file = next.file
+    if (startLogin) this.remember(Date.now())
     this.enrollment = undefined
     this.data = parseData(session.read(next.file))
     this.prune(profiles)
@@ -212,6 +263,7 @@ export class Controller {
             })
         } catch {}
       return {
+        loginUntil: this.issued ? this.issued + 86400000 : 0,
         open: !!this.data,
         exists,
         trial: this.trial,
@@ -233,17 +285,22 @@ export class Controller {
       this.data = demoData()
       this.active()
     },
-    create: async (pass, dark = false) => {
+    create: async (pass, dark = false, remember = false) => {
+      z.boolean().parse(remember)
       check(!this.session && !this.data && !this.store.exists() && !this.store.snapshots().length, 'CONFLICT')
       const epoch = this.epoch
       const data = blank()
       data.settings.dark = z.boolean().parse(dark)
       const result = await createVault(Buffer.from(JSON.stringify(data)), str.parse(pass))
       await this.install(result.file, pass, epoch, null)
+      this.pendingLogin = remember
     },
-    unlock: async (pass) => {
+    unlock: async (pass, remember = false) => {
+      z.boolean().parse(remember)
       check(!this.data && !this.session)
       await this.install(this.store.load(), str.parse(pass), this.epoch)
+      if (remember && this.data) this.remember(Date.now())
+      else this.pendingLogin = remember
     },
     change: async (old, next) => {
       const { file, session } = this.current
@@ -251,6 +308,7 @@ export class Controller {
       const updated = await session.changePassword(file, str.parse(old), str.parse(next))
       check(session === this.session, 'LOCKED')
       this.store.commit(file, updated, session)
+      this.revoke()
       this.file = updated
     },
     send: async (index) => {
@@ -367,7 +425,7 @@ export class Controller {
         }
       })
     },
-    group: async (action, id, name) => {
+    group: async (action, id, name, position) => {
       let result = 'all'
       this.update((d) => {
         if (action === 'add') {
@@ -384,6 +442,20 @@ export class Controller {
             d.groups = d.groups.filter((g) => g.id !== id)
             for (const e of d.entries) if (e.category === id) e.category = 'other'
           }
+        }
+        if (position !== undefined && action !== 'delete') {
+          const { pinned, index } = z.strictObject({
+            pinned: z.boolean(), index: z.int().nonnegative(),
+          }).parse(position)
+          const [row] = d.groups.splice(d.groups.findIndex(g => g.id === result), 1)
+          check(row)
+          if (pinned) row.pinned = true
+          else delete row.pinned
+          const peers = d.groups.filter(g => !!g.pinned === pinned)
+          check(index <= peers.length)
+          peers.splice(index, 0, row)
+          const rest = d.groups.filter(g => !!g.pinned !== pinned)
+          d.groups = pinned ? [...peers, ...rest] : [...rest, ...peers]
         }
       })
       return result

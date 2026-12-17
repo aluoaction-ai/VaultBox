@@ -54,7 +54,7 @@ export default function Vault({ state, refresh, dark, theme }: Props) {
   const [detail, show] = useState<EntryDetail>()
   const [editor, edit] = useState<Entry>()
   const [settings, config] = useState(false)
-  const [dialog, open] = useState<{ id: string; name: string }>()
+  const [dialog, open] = useState<{ id: string; name: string; pinned: boolean; index: number }>()
   const [del, ask] = useState(false)
   const input = useRef<HTMLInputElement>(null),
     seq = useRef(0),
@@ -107,6 +107,13 @@ export default function Vault({ state, refresh, dark, theme }: Props) {
     }
   })
   const custom = overview?.groups.filter((g) => !presets.some((p) => p.id === g.id)) ?? []
+  const top = custom.filter(g => g.pinned)
+  const normal = custom.filter(g => !g.pinned)
+  function manageGroup(id = '') {
+    const pinned = !id || top.some(g => g.id === id)
+    const index = (pinned ? top : normal).findIndex(g => g.id === id)
+    open({ id, name: id ? groupName(id) : '', pinned, index: Math.max(index, 0) })
+  }
   const groupName = (id: string) =>
     overview?.groups.find((x) => x.id === id)?.name ||
     ({ all: '全部', expired: '已过期 API Key', fav: '收藏夹' } as Record<string, string>)[id]
@@ -144,7 +151,7 @@ export default function Vault({ state, refresh, dark, theme }: Props) {
           <IconButton
             cls="navMore"
             title={'管理' + groupName(id)}
-            onClick={() => open({ id, name: groupName(id) })}
+            onClick={() => manageGroup(id)}
           >
             <Ellipsis />
           </IconButton>
@@ -154,7 +161,7 @@ export default function Vault({ state, refresh, dark, theme }: Props) {
   }
   async function manage(action: 'add' | 'rename' | 'delete') {
     if (!dialog) return
-    const id = await api.group(action, dialog.id, dialog.name)
+    const id = await api.group(action, dialog.id, dialog.name, { pinned: dialog.pinned, index: dialog.index })
     ask(false)
     open(undefined)
     nav(id)
@@ -178,18 +185,19 @@ export default function Vault({ state, refresh, dark, theme }: Props) {
         <div className="sidescroll scroll">
           <div className="sideHead">密码库</div>
           {navItem('all')}
+          {top.map(g => navItem(g.id, true))}
           {presets.map((g) => navItem(g.id))}
           <div className="sideHead">
             我的板块
             {!editor && (
-              <IconButton title="新建板块" onClick={() => open({ id: '', name: '' })}>
+              <IconButton title="新建板块" onClick={() => manageGroup()}>
                 <Plus />
               </IconButton>
             )}
           </div>
-          {custom.map((g) => navItem(g.id, true))}
-          {!custom.length && (
-            <button className="addGroup" disabled={!!editor} onClick={() => open({ id: '', name: '' })}>
+          {normal.map((g) => navItem(g.id, true))}
+          {!normal.length && (
+            <button className="addGroup" disabled={!!editor} onClick={() => manageGroup()}>
               <FolderPlus />
               新建板块
             </button>
@@ -381,6 +389,22 @@ export default function Vault({ state, refresh, dark, theme }: Props) {
               value={dialog.name}
               onChange={(e) => open({ ...dialog, name: e.target.value })}
             />
+            <label>
+              显示区域
+              <select value={dialog.pinned ? 'top' : 'normal'}
+                onChange={e => open({ ...dialog, pinned: e.target.value === 'top', index: 0 })}>
+                <option value="top">置顶 · 全部下方，预设板块上方</option>
+                <option value="normal">我的板块</option>
+              </select>
+            </label>
+            <label>
+              排列位置
+              <select value={dialog.index} onChange={e => open({ ...dialog, index: Number(e.target.value) })}>
+                <option value={0}>第一位</option>
+                {(dialog.pinned ? top : normal).filter(g => g.id !== dialog.id).map((g, i) =>
+                  <option key={g.id} value={i + 1}>排在「{g.name}」之后</option>)}
+              </select>
+            </label>
             <div className="actions">
               {dialog.id && (
                 <button type="button" className="textDanger mr-auto" onClick={() => ask(true)}>

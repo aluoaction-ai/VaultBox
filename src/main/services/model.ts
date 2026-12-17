@@ -41,7 +41,7 @@ export const entry = z.strictObject({
 })
 const schema = z.strictObject({
   version: z.literal(1),
-  groups: z.array(z.strictObject({ id: z.uuid(), name: label })),
+  groups: z.array(z.strictObject({ id: z.uuid(), name: label, pinned: z.boolean().optional() })),
   entries: z.array(entry),
   settings,
 })
@@ -79,7 +79,7 @@ export function summary(e: Entry): Summary {
   return { id, name, type, category, login, url, favorite, expiry, status, updated, hasOtp: !!e.otp }
 }
 export function overview(d: Data, group: string, query: string) {
-  const groups = [...presets, ...d.groups]
+  const groups = [...d.groups.filter(g => g.pinned), ...presets, ...d.groups.filter(g => !g.pinned)]
   const counts: Record<string, number> = { all: d.entries.length, fav: 0, expired: 0 }
   for (const g of groups) counts[g.id] = 0
   const words = query.toLowerCase().trim().split(/\s+/)

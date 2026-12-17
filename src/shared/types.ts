@@ -63,7 +63,7 @@ export type Detail = Summary &
 export type Settings = { idle: number; wipe: boolean; dark: boolean }
 export type Data = {
   version: 1
-  groups: { id: string; name: string }[]
+  groups: { id: string; name: string; pinned?: boolean }[]
   entries: Entry[]
   settings: Settings
 }
@@ -77,6 +77,7 @@ export type Profile = {
 }
 export type Backup = { name: string; time: number; size: number }
 export type State = {
+  loginUntil: number
   open: boolean
   exists: boolean
   trial: boolean
@@ -98,8 +99,8 @@ export type Overview = {
 export type Field = { id: string; key: 'secret' | 'otp' | 'field' | 'code'; index?: number }
 export interface Api {
   state(): Promise<State>
-  create(password: string, dark?: boolean): Promise<void>
-  unlock(password: string): Promise<void>
+  create(password: string, dark?: boolean, remember?: boolean): Promise<void>
+  unlock(password: string, remember?: boolean): Promise<void>
   demo(): Promise<void>
   lock(): Promise<void>
   change(current: string, next: string): Promise<void>
@@ -118,7 +119,7 @@ export interface Api {
   save(entry: Entry): Promise<string>
   remove(id: string): Promise<void>
   toggle(id: string, index: number): Promise<void>
-  group(action: 'add' | 'rename' | 'delete', id: string, name: string): Promise<string>
+  group(action: 'add' | 'rename' | 'delete', id: string, name: string, position?: { pinned: boolean; index: number }): Promise<string>
   settings(settings: Settings): Promise<void>
   reveal(field: Field): Promise<string>
   totp(id: string): Promise<{ code: string; validUntil: number }>

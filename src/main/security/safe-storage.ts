@@ -56,6 +56,23 @@ export class DeviceStore {
       throw new Error('DEVICE_UNAVAILABLE')
   }
 
+  issueLogin(file: Buffer, issued: number) {
+    this.#ready()
+    return this.#os.encryptString(JSON.stringify({ purpose: 'VB-login-1', vault: digest(file), issued }))
+  }
+
+  checkLogin(ticket: Buffer, file: Buffer) {
+    this.#ready()
+    const grant = z.strictObject({
+      purpose: z.literal('VB-login-1'),
+      vault: z.literal(digest(file)),
+      issued: z.int().positive(),
+    }).parse(JSON.parse(this.#os.decryptString(ticket)))
+    const age = Date.now() - grant.issued
+    if (age < 0 || age >= 86400000) throw Error('LOCKED')
+    return grant.issued
+  }
+
   protect(id: string, dek: Buffer, input: SmtpProfile[]): Buffer {
     this.#ready()
     const parsed = multi.shape.profiles.safeParse(input)

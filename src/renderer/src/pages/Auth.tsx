@@ -68,6 +68,7 @@ export function Snapshots({ state, done }: { state: State; done: () => Promise<v
 }
 type Props = { state: State; refresh: () => Promise<State>; dark: boolean; theme: (x: boolean) => void }
 export default function Auth({ state, refresh, dark, theme }: Props) {
+  const [remember, keep] = useState(true)
   const base = state.enroll ? 'enroll' : state.exists ? 'unlock' : state.backups.length ? 'backup' : 'create'
   const [view, go] = useState<string>(base)
   const [pw, set] = useState(''),
@@ -126,9 +127,9 @@ export default function Auth({ state, refresh, dark, theme }: Props) {
       }
       if (newPw) {
         if (pw !== again) throw Error('两次输入的主密码不一致')
-        if (view === 'create') await api.create(pw, dark)
+        if (view === 'create') await api.create(pw, dark, remember)
         else await api.reset(pw)
-      } else await api.unlock(pw)
+      } else await api.unlock(pw, remember)
       set('')
       repeat('')
       await refresh()
@@ -240,6 +241,12 @@ export default function Auth({ state, refresh, dark, theme }: Props) {
                         change={set}
                       />
                       {newPw && <InputSecret label="再次输入主密码" value={again} change={repeat} />}
+                      {(view === 'unlock' || view === 'create') && (
+                        <label className="check">
+                          <input type="checkbox" checked={remember} onChange={e => keep(e.target.checked)} />
+                          本机 24 小时免登录，期间暂停闲置锁定
+                        </label>
+                      )}
                     </>
                   )}
                   {err && (

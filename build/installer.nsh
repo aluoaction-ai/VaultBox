@@ -13,6 +13,7 @@
 !macro customRemoveFiles
   SetOutPath "$TEMP"
   !include "installed-files.nsh"
+  Delete "$INSTDIR\data\login.enc"
   Delete "$INSTDIR\${UNINSTALL_FILENAME}"
   RMDir "$INSTDIR"
 !macroend

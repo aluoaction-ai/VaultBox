@@ -64,6 +64,23 @@ export class VaultStore {
       if (!st.isDirectory() || st.isSymbolicLink()) throw Error('INVALID_PATH')
     }
   }
+  private get ticket() {
+    return join(this.dir, 'login.enc')
+  }
+  readLogin() {
+    return existsSync(this.ticket) ? read(this.ticket, 16384) : undefined
+  }
+  saveLogin(ticket: Buffer, verify: (b: Buffer) => void) {
+    atomic(this.ticket, ticket, verify)
+  }
+  forgetLogin() {
+    if (!existsSync(this.ticket)) return
+    try {
+      unlinkSync(this.ticket)
+    } catch {
+      atomic(this.ticket, Buffer.alloc(0), () => {})
+    }
+  }
   exists() {
     return existsSync(this.main)
   }
